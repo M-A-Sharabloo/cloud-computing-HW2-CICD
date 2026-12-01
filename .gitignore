@@ -1,0 +1,5 @@
+part2/.env
+part2/pytest.ini
+part2/tests
+part2/.pytest_cache
+part2/postman

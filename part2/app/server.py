@@ -10,12 +10,67 @@ Listen on PORT (default 8000). The queue file is DATA_DIR/queue.txt
 port is reachable. serve() must use the host it is given.
 """
 
+"""HTTP API for the lab queue."""
+
+import json
 import os
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Lock
+
+from .queue import join, take
 
 
 def serve(host: str, port: int, data_dir: str) -> None:
     """Listen until the process is stopped. Use join and take from app.queue."""
-    raise NotImplementedError("TODO: serve the queue API")
+    queue_path = Path(data_dir) / "queue.txt"
+    queue_lock = Lock()
+
+    class Handler(BaseHTTPRequestHandler):
+        def respond(self, status: int, text: str) -> None:
+            body = text.encode("utf-8")
+            self.send_response(status)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self) -> None:
+            if self.path == "/health":
+                self.respond(200, "ok")
+            else:
+                self.respond(404, "not found")
+
+        def do_POST(self) -> None:
+            if self.path == "/join":
+                try:
+                    length = int(self.headers.get("Content-Length", "0"))
+                    if length < 0:
+                        raise ValueError("invalid length")
+                    payload = json.loads(self.rfile.read(length))
+                    if not isinstance(payload, dict):
+                        raise ValueError("invalid body")
+                    with queue_lock:
+                        ticket = join(queue_path, payload.get("name"))
+                except (ValueError, TypeError, UnicodeDecodeError):
+                    self.respond(400, "invalid request")
+                    return
+                self.respond(200, str(ticket))
+
+            elif self.path == "/next":
+                try:
+                    with queue_lock:
+                        name = take(queue_path)
+                except LookupError:
+                    self.respond(404, "empty")
+                    return
+                self.respond(200, name)
+
+            else:
+                self.respond(404, "not found")
+
+    with ThreadingHTTPServer((host, port), Handler) as server:
+        server.serve_forever()
 
 
 def main() -> None:
@@ -26,3 +81,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+

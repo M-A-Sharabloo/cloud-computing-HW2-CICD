@@ -18,7 +18,21 @@ def join(path: str | Path, name: str) -> int:
     stripped name is empty, longer than 40 characters, or the original
     name contains a newline.
     """
-    raise NotImplementedError("TODO: append a line and return the ticket number")
+    if not isinstance(name, str) or "\n" in name or "\r" in name:
+        raise ValueError("invalid name")
+
+    name = name.strip()
+    if not name or len(name) > 40:
+        raise ValueError("invalid name")
+
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as file:
+        file.write(name + "\n")
+
+    with path.open("r", encoding="utf-8") as file:
+        return sum(1 for _ in file)
+
 
 
 def take(path: str | Path) -> str:
@@ -26,4 +40,17 @@ def take(path: str | Path) -> str:
 
     Raise LookupError when the file is missing or has no names.
     """
-    raise NotImplementedError("TODO: remove the first line and return that name")
+    path = Path(path)
+    try:
+        with path.open("r", encoding="utf-8") as file:
+            names = file.readlines()
+    except FileNotFoundError as exc:
+        raise LookupError("empty queue") from exc
+
+    if not names:
+        raise LookupError("empty queue")
+
+    with path.open("w", encoding="utf-8") as file:
+        file.writelines(names[1:])
+    return names[0].rstrip("\n")
+

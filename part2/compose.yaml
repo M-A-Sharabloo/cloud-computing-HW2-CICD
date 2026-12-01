@@ -1,0 +1,16 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    working_dir: /service
+    environment:
+      PORT: "8000"
+      DATA_DIR: /data
+    ports:
+      - "${APP_PORT}:8000"
+    volumes:
+      - queue-data:/data
+
+volumes:
+  queue-data:
