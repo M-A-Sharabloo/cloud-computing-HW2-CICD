@@ -7,6 +7,20 @@ with a temporary directory, and do not start Docker.
 from __future__ import annotations
 
 from pathlib import Path
+from contextlib import contextmanager
+
+import fcntl
+import tempfile
+import os
+
+@contextmanager
+def queue_lock():
+    with open("/data/queue.lock", "a") as lock_file:
+        fcntl.flock(lock_file, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(lock_file, fcntl.LOCK_UN)
 
 
 def join(path: str | Path, name: str) -> int:
@@ -18,20 +32,21 @@ def join(path: str | Path, name: str) -> int:
     stripped name is empty, longer than 40 characters, or the original
     name contains a newline.
     """
-    if not isinstance(name, str) or "\n" in name or "\r" in name:
-        raise ValueError("invalid name")
+    with queue_lock():
+        if not isinstance(name, str) or "\n" in name or "\r" in name:
+            raise ValueError("invalid name")
 
-    name = name.strip()
-    if not name or len(name) > 40:
-        raise ValueError("invalid name")
+        name = name.strip()
+        if not name or len(name) > 40:
+            raise ValueError("invalid name")
 
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a", encoding="utf-8") as file:
-        file.write(name + "\n")
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as file:
+            file.write(name + "\n")
 
-    with path.open("r", encoding="utf-8") as file:
-        return sum(1 for _ in file)
+        with path.open("r", encoding="utf-8") as file:
+            return sum(1 for _ in file)
 
 
 
@@ -40,17 +55,28 @@ def take(path: str | Path) -> str:
 
     Raise LookupError when the file is missing or has no names.
     """
-    path = Path(path)
-    try:
-        with path.open("r", encoding="utf-8") as file:
-            names = file.readlines()
-    except FileNotFoundError as exc:
-        raise LookupError("empty queue") from exc
+    with queue_lock():
+        path = Path(path)
+        try:
+            with path.open("r", encoding="utf-8") as file:
+                names = file.readlines()
+        except FileNotFoundError as exc:
+            raise LookupError("empty queue") from exc
 
-    if not names:
-        raise LookupError("empty queue")
+        if not names:
+            raise LookupError("empty queue")
 
-    with path.open("w", encoding="utf-8") as file:
-        file.writelines(names[1:])
-    return names[0].rstrip("\n")
+        fd, temp_path = tempfile.mkstemp(dir=path.parent)
+
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as file:
+                file.writelines(names[1:])
+
+            os.replace(temp_path, path)
+            return names[0].rstrip("\n")
+        except:
+            if os.path.exists(temp_path):
+                os.unlink(temp_path)
+            raise
+
 
