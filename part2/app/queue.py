@@ -6,12 +6,11 @@ with a temporary directory, and do not start Docker.
 
 from __future__ import annotations
 
-from pathlib import Path
-from contextlib import contextmanager
-
 import fcntl
-import tempfile
 import os
+import tempfile
+from contextlib import contextmanager
+from pathlib import Path
 
 @contextmanager
 def queue_lock():
