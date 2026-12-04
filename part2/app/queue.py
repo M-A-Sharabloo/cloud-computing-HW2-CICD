@@ -14,8 +14,13 @@ from pathlib import Path
 
 
 @contextmanager
-def queue_lock():
-    with open("/data/queue.lock", "a") as lock_file:
+def queue_lock(path: str | Path):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    lock_path = path.with_suffix(path.suffix + ".lock")
+
+    with open(lock_path, "a") as lock_file:
         fcntl.flock(lock_file, fcntl.LOCK_EX)
         try:
             yield
@@ -32,7 +37,7 @@ def join(path: str | Path, name: str) -> int:
     stripped name is empty, longer than 40 characters, or the original
     name contains a newline.
     """
-    with queue_lock():
+    with queue_lock(path):
         if not isinstance(name, str) or "\n" in name or "\r" in name:
             raise ValueError("invalid name")
 
@@ -55,7 +60,7 @@ def take(path: str | Path) -> str:
 
     Raise LookupError when the file is missing or has no names.
     """
-    with queue_lock():
+    with queue_lock(path):
         path = Path(path)
         try:
             with path.open("r", encoding="utf-8") as file:
