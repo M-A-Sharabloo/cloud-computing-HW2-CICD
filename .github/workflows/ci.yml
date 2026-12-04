@@ -132,7 +132,11 @@ jobs:
   pages:
     name: pages
     runs-on: ubuntu-latest
-
+    
+    concurrency:
+      group: github-pages-deployment
+      cancel-in-progress: false
+      
     needs: [lint, test]
 
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

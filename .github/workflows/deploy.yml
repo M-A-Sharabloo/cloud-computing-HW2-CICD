@@ -1,0 +1,91 @@
+
+name: Manual Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Git tag to deploy"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: deploy
+    runs-on: ubuntu-latest
+
+    concurrency:
+      group: github-pages-deployment
+      cancel-in-progress: false
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+
+    steps:
+      - name: Checkout Selected Tag
+        uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          fetch-depth: 0
+
+      - name: Verify Selected Tag
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          if ! git show-ref --verify --quiet "refs/tags/${TAG}"; then
+            echo "::error::Tag ${TAG} does not exist."
+            exit 1
+          fi
+
+          echo "Deploying tag: ${TAG}"
+          git log -1 --oneline "refs/tags/${TAG}"
+
+      - name: Replace Version Placeholder
+        env:
+          VERSION: ${{ inputs.tag }}
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+
+          path = Path("part2/site/index.html")
+
+          if not path.is_file():
+              raise SystemExit("ERROR: index.html not found")
+
+          html = path.read_text(encoding="utf-8")
+
+          old = '<p id="version">__VERSION__</p>'
+
+          if html.count(old) != 1:
+              raise SystemExit("ERROR: Version placeholder is missing or duplicated")
+
+          new = f'<p id="version">{os.environ["VERSION"]}</p>'
+
+          html = html.replace(old, new, 1)
+
+          path.write_text(html, encoding="utf-8")
+
+          print(f"Version updated to {os.environ['VERSION']}")
+          PY
+
+      - name: Upload Pages Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          name: github-pages
+          path: part2/site/
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages
