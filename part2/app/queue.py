@@ -12,6 +12,7 @@ import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
+
 @contextmanager
 def queue_lock():
     with open("/data/queue.lock", "a") as lock_file:
