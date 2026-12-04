@@ -106,12 +106,18 @@ jobs:
 
           echo "value=$VERSION" >> "$GITHUB_OUTPUT"
 
+      - name: Set Image Name
+        id: image
+        run: |
+          IMAGE_NAME="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/lab-queue"
+          echo "name=$IMAGE_NAME" >> "$GITHUB_OUTPUT"
+      
       - name: Login to GHCR
         uses: docker/login-action@v3
         with:
             registry: ghcr.io
             username: ${{ github.actor }}
-            password: ${{ secrets.CICDTOK }}
+            password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and Push Docker Image
         uses: docker/build-push-action@v6
@@ -119,8 +125,8 @@ jobs:
           context: ./part2
           push: true
           tags: |
-            ghcr.io/${{ github.repository_owner }}/lab-queue:latest
-            ghcr.io/${{ github.repository_owner }}/lab-queue:${{ steps.version.outputs.value }}
+            ${{ steps.image.outputs.name }}:latest
+            ${{ steps.image.outputs.name }}:${{ steps.version.outputs.value }}
 
 
   pages:
