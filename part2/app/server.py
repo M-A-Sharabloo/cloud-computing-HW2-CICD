@@ -49,7 +49,7 @@ def serve(host: str, port: int, data_dir: str) -> None:
                         raise ValueError("invalid length")
                     payload = json.loads(self.rfile.read(length))
                     if not isinstance(payload, dict):
-                        raise ValueError("invalid body")
+                        raise TypeError("invalid body")
                     with queue_lock:
                         ticket = join(queue_path, payload.get("name"))
                 except (ValueError, TypeError, UnicodeDecodeError):
