@@ -110,7 +110,7 @@ jobs:
         uses: docker/login-action@v3
         with:
             registry: ghcr.io
-            username: m-a-sharabloo
+            username: ${{ github.actor }}
             password: ${{ secrets.CICDTOK }}
 
       - name: Build and Push Docker Image
